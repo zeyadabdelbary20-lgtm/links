@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>لعبة كرة القدم - الحزم</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f0f9f0; margin:0; padding:0; text-align:center; }
+    nav { background:#006400; color:white; padding:10px; display:flex; justify-content:space-between; align-items:center; }
+    nav button { margin:0 5px; padding:5px 10px; border:none; border-radius:5px; cursor:pointer; }
+    nav button:hover { background:#228B22; color:white; }
+    .container { padding:20px; }
+    .player-card { background:white; border-radius:10px; box-shadow:0 0 5px rgba(0,0,0,.2); padding:10px; margin:10px auto; width:150px; }
+    .player-card img { width:100%; border-radius:8px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+
+    /* ملعب */
+    .pitch {
+      position: relative;
+      width: 100%;
+      max-width: 800px;
+      margin: auto;
+      background: url('https://upload.wikimedia.org/wikipedia/commons/6/60/Soccer_field_-_empty.svg') no-repeat center;
+      background-size: cover;
+      height: 600px;
+      border-radius: 15px;
+    }
+    .slot {
+      position: absolute;
+      width: 100px;
+      height: 120px;
+      background: rgba(255,255,255,0.85);
+      border-radius: 10px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+      font-size:12px;
+      cursor: pointer;
+    }
+    .slot img { width:90%; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div><b>⚽ Football Packs</b></div>
+    <div>
+      <button onclick="showPage('home')">الرئيسية</button>
+      <button onclick="showPage('packs')">الحزم</button>
+      <button onclick="showPage('club')">النادي</button>
+      <button onclick="showPage('squad')">التشكيلة</button>
+      <button onclick="showPage('quiz')">الأسئلة</button>
+    </div>
+    <div>💎 <span id="gems">0</span></div>
+  </nav>
+
+  <div id="pages">
+    <!-- الرئيسية -->
+    <div id="home" class="container">
+      <h1>👋 أهلاً بيك</h1>
+      <p>افتح حزم، جاوب أسئلة، واجمع لاعبين لبناء أقوى تشكيلة!</p>
+    </div>
+
+    <!-- الحزم -->
+    <div id="packs" class="container" style="display:none">
+      <h2>🎁 اختر نوع الحزمة</h2>
+      <button onclick="openPack('normal')">حزمة عادية (20 💎)</button>
+      <button onclick="openPack('rare')">حزمة نادرة (50 💎)</button>
+      <button onclick="openPack('legend')">حزمة أساطير (100 💎)</button>
+      <div id="pack-result"></div>
+    </div>
+
+    <!-- النادي -->
+    <div id="club" class="container" style="display:none">
+      <h2>النادي</h2>
+      <div id="club-list" class="grid"></div>
+    </div>
+
+    <!-- التشكيلة -->
+    <div id="squad" class="container" style="display:none">
+      <h2>التشكيلة</h2>
+      <p>قوة الفريق: ⭐ <span id="overall">0</span></p>
+      <button onclick="resetGame()">🔄 إعادة التعيين</button>
+      <div class="pitch" id="squad-field"></div>
+    </div>
+
+    <!-- الأسئلة -->
+    <div id="quiz" class="container" style="display:none">
+      <h2>❓ أسئلة كرة القدم</h2>
+      <p id="question"></p>
+      <div id="answers"></div>
+      <p id="quiz-result"></p>
+    </div>
+  </div>
+
+<script>
+  // لاعبين
+  const normalPlayers = [
+    {name:"Marcus Rashford", pos:"LW", rating:84, img:"https://cdn.sofifa.net/players/231/677/25_120.png"},
+    {name:"Phil Foden", pos:"CM", rating:85, img:"https://cdn.sofifa.net/players/237/692/25_120.png"},
+    {name:"Sergio Ramos", pos:"CB", rating:84, img:"https://cdn.sofifa.net/players/155/862/25_120.png"},
+    {name:"Manuel Neuer", pos:"GK", rating:86, img:"https://cdn.sofifa.net/players/001/800/25_120.png"},
+  ];
+  const rarePlayers = [
+    {name:"Kevin De Bruyne", pos:"CM", rating:91, img:"https://cdn.sofifa.net/players/192/985/25_120.png"},
+    {name:"Kylian Mbappé", pos:"ST", rating:92, img:"https://cdn.sofifa.net/players/231/747/25_120.png"},
+    {name:"Mohamed Salah", pos:"RW", rating:90, img:"https://cdn.sofifa.net/players/209/331/25_120.png"},
+  ];
+  const legendPlayers = [
+    {name:"Pele", pos:"ST", rating:95, img:"https://cdn.sofifa.net/players/002/521/25_120.png"},
+    {name:"Diego Maradona", pos:"CAM", rating:95, img:"https://cdn.sofifa.net/players/002/714/25_120.png"},
+    {name:"Ronaldinho", pos:"LW", rating:94, img:"https://cdn.sofifa.net/players/002/371/25_120.png"},
+    {name:"Zinedine Zidane", pos:"CM", rating:94, img:"https://cdn.sofifa.net/players/000/744/25_120.png"},
+  ];
+
+  // أسئلة
+  const quizQuestions = [
+    {q:"من فاز بكأس العالم 2018؟", options:["ألمانيا","فرنسا","البرازيل"], answer:"فرنسا"},
+    {q:"من هو هداف دوري أبطال أوروبا التاريخي؟", options:["رونالدو","ميسي","ليفاندوفسكي"], answer:"رونالدو"},
+    {q:"أين أُقيم كأس العالم 2022؟", options:["روسيا","قطر","إسبانيا"], answer:"قطر"},
+  ];
+
+  // مراكز التشكيلة
+  const positions = {
+    GK: {top:"85%", left:"45%"},
+    LB: {top:"65%", left:"15%"},
+    CB1:{top:"65%", left:"35%"},
+    CB2:{top:"65%", left:"55%"},
+    RB: {top:"65%", left:"75%"},
+    CM1:{top:"45%", left:"30%"},
+    CM2:{top:"45%", left:"50%"},
+    CAM:{top:"35%", left:"40%"},
+    LW: {top:"15%", left:"15%"},
+    ST: {top:"15%", left:"45%"},
+    RW: {top:"15%", left:"75%"},
+  };
+
+  let gems = JSON.parse(localStorage.getItem("gems")) || 100;
+  let club = JSON.parse(localStorage.getItem("club")) || [];
+  let squad = JSON.parse(localStorage.getItem("squad")) || {};
+  let currentQuestion = 0;
+
+  function showPage(p){
+    document.querySelectorAll("#pages>div").forEach(d=>d.style.display="none");
+    document.getElementById(p).style.display="block";
+    if(p==="club") renderClub();
+    if(p==="squad") renderSquad();
+    if(p==="quiz") renderQuiz();
+  }
+
+  function update(){
+    document.getElementById("gems").innerText=gems;
+    localStorage.setItem("gems",JSON.stringify(gems));
+    localStorage.setItem("club",JSON.stringify(club));
+    localStorage.setItem("squad",JSON.stringify(squad));
+  }
+
+  function openPack(type){
+    let cost=0, pool=[];
+    if(type==="normal"){ cost=20; pool=normalPlayers; }
+    if(type==="rare"){ cost=50; pool=rarePlayers; }
+    if(type==="legend"){ cost=100; pool=legendPlayers; }
+
+    if(gems<cost){ alert("مفيش جواهر كفاية!"); return; }
+    gems-=cost;
+
+    const player=pool[Math.floor(Math.random()*pool.length)];
+    club.push(player);
+    document.getElementById("pack-result").innerHTML=
+      `<div class='player-card'>
+         <img src='${player.img}'><br>
+         <b>${player.name}</b><br>${player.pos} - ⭐${player.rating}
+       </div>`;
+    update();
+  }
+
+  function renderClub(){
+    let html="";
+    club.forEach(p=>{
+      html+=`<div class='player-card'>
+        <img src='${p.img}'><br>
+        <b>${p.name}</b><br>${p.pos} - ⭐${p.rating}
+      </div>`;
+    });
+    document.getElementById("club-list").innerHTML=html||"لسه مفيش لاعبين.";
+  }
+
+  function renderSquad(){
+    let html="";
+    let ratings=[];
+    for(const [pos,coords] of Object.entries(positions)){
+      if(squad[pos]){
+        ratings.push(squad[pos].rating);
+        html+=`<div class='slot' style="top:${coords.top}; left:${coords.left}">
+          <img src='${squad[pos].img}'>
+          <div>${squad[pos].name}</div>
+          <button onclick="removeFromSquad('${pos}')">❌</button>
+        </div>`;
+      }else{
+        html+=`<div class='slot' style="top:${coords.top}; left:${coords.left}" onclick="addToSquad('${pos}')">+ ${pos}</div>`;
+      }
+    }
+    const overall=ratings.length?Math.round(ratings.reduce((a,b)=>a+b,0)/ratings.length):0;
+    document.getElementById("overall").innerText=overall;
+    document.getElementById("squad-field").innerHTML=html;
+  }
+
+  function addToSquad(pos){
+    const player=club.find(p=>p.pos===pos.replace(/\d/,""));
+    if(player){ squad[pos]=player; renderSquad(); update(); }
+    else alert("مفيش لاعب في المركز ده بالنادي");
+  }
+
+  function removeFromSquad(pos){
+    delete squad[pos]; renderSquad(); update();
+  }
+
+  // زر إعادة التعيين
+  function resetGame(){
+    if(confirm("هل أنت متأكد إنك عايز تعيد اللعبة من الأول؟")){
+      localStorage.clear();
+      gems=100;
+      club=[];
+      squad={};
+      currentQuestion=0;
+      update();
+      showPage('home');
+      alert("✅ تمت إعادة التعيين بنجاح!");
+    }
+  }
+
+  // الأسئلة
+  function renderQuiz(){
+    if(currentQuestion>=quizQuestions.length){
+      document.getElementById("question").innerText="خلصت الأسئلة 👏";
+      document.getElementById("answers").innerHTML="";
+      return;
+    }
+    const q=quizQuestions[currentQuestion];
+    document.getElementById("question").innerText=q.q;
+    let html="";
+    q.options.forEach(opt=>{
+      html+=`<button onclick="checkAnswer('${opt}')">${opt}</button><br>`;
+    });
+    document.getElementById("answers").innerHTML=html;
+    document.getElementById("quiz-result").innerText="";
+  }
+
+  function checkAnswer(opt){
+    const q=quizQuestions[currentQuestion];
+    if(opt===q.answer){
+      gems+=10;
+      document.getElementById("quiz-result").innerText="✔️ إجابة صحيحة! +10 💎";
+    } else {
+      document.getElementById("quiz-result").innerText="❌ إجابة خاطئة";
+    }
+    currentQuestion++;
+    update();
+    setTimeout(renderQuiz,1000);
+  }
+
+  update();
+</script>
+</body>
+  </html>
